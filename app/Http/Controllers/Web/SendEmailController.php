@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Helpers\Renato;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\Web\Atendimento;
 use App\Mail\Web\AtendimentoRetorno;
@@ -64,9 +65,22 @@ class SendEmailController extends Controller
                 'reply_email' => $request->email
             ];
             
-            Mail::send(new Atendimento($data));
-            Mail::send(new AtendimentoRetorno($retorno));
-            
+            try {
+                Mail::send(new Atendimento($data));
+                Mail::send(new AtendimentoRetorno($retorno));
+            } catch (\Throwable $e) {
+                Log::error('Falha ao enviar e-mail de atendimento: ' . $e->getMessage(), [
+                    'email' => $request->email,
+                    'exception' => $e,
+                ]);
+
+                return response()->json([
+                    'error' => 'Não foi possível enviar sua mensagem agora. '
+                        . 'Tente novamente ou envie diretamente para '
+                        . config('mail.contact.address') . '.',
+                ]);
+            }
+
             $json = "Obrigado {$request->nome} sua mensagem foi enviada com sucesso!"; 
             return response()->json(['sucess' => $json]);
         }

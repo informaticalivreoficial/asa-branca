@@ -28,7 +28,7 @@ Route::group(['namespace' => 'Web', 'as' => 'web.'], function () {
 
     //**************************** Emails ********************************************/
     Route::get('/atendimento', [WebController::class, 'atendimento'])->name('atendimento');
-    Route::get('/sendEmail', [SendEmailController::class, 'sendEmail'])->name('sendEmail');
+    Route::match(['post', 'get'], '/sendEmail', [SendEmailController::class, 'sendEmail'])->name('sendEmail');
     
     //*************************************** Páginas *******************************************/
     Route::get('/pagina/{slug}', [WebController::class, 'pagina'])->name('pagina');

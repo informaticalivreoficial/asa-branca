@@ -284,9 +284,13 @@
     <script src="{{url('frontend/'.$configuracoes->template.'/assets/js/jquery-func.js')}}"></script>
     
     <script type="text/javascript">
-        $('#slide').camera({        
-            height: '37%'
-        });
+        // O plugin camera.js só existe na home (elemento #slide). Sem esta guarda,
+        // páginas como /atendimento quebram com "Cannot read properties of null".
+        if ($('#slide').length) {
+            $('#slide').camera({
+                height: '37%'
+            });
+        }
     </script>
     
     <script>

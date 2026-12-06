@@ -31,10 +31,11 @@ class Atendimento extends Mailable
      */
     public function build()
     {
+        // O remetente precisa ser de um domínio autorizado no provedor de e-mail
+        // (Informática Livre). O e-mail do site vai como destinatário.
         return $this->replyTo($this->data['reply_email'], $this->data['reply_name'])
-            ->to($this->data['siteemail'], $this->data['sitename'])
-            //->cc([env('DESENVOLVEDOR_EMAIL'), 'quiosqueasabranca@gmail.com','ai-santos@hotmail.com'])
-            ->from($this->data['siteemail'], $this->data['sitename'])
+            ->to(config('mail.contact.address'), config('mail.contact.name'))
+            ->from(config('mail.from.address'), config('mail.from.name'))
             ->subject('#Atendimento: ' . $this->data['reply_name'])
             ->markdown('emails.atendimento', [
                 'nome' => $this->data['reply_name'],

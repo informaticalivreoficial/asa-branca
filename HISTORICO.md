@@ -12,6 +12,7 @@ Legenda: ✅ concluído · 🔄 em andamento · ⏳ pendente · ⚠️ atenção
 | 2026-12-05 | Upgrade Laravel 10 → 11 | ✅ | ver git log |
 | 2026-12-05 | Corrigir "página expirada" (419) no login | ✅ | ver git log |
 | 2026-12-05 | Corrigir exibição das imagens do Cloudflare R2 | ✅ | ver git log |
+| 2026-12-05 | Corrigir página de atendimento (camera.js + envio de e-mail) | ✅ | ver git log |
 
 ## Ambiente
 
@@ -123,11 +124,47 @@ Legenda: ✅ concluído · 🔄 em andamento · ⏳ pendente · ⚠️ atenção
 - A home (`http://laravel.test/`) agora renderiza as imagens do R2.
 - Teste de escrita/leitura/exclusão no bucket concluído com sucesso.
 
+## 2026-12-05 — Página de atendimento (frontend + envio de e-mail)
+
+### Erro 1: `Cannot read properties of null (reading 'setAttribute')`
+
+- Causa: `camera.js` era inicializado no `master.blade.php` em **todas** as páginas
+  (`$('#slide').camera(...)`), mas o elemento `#slide` só existe na home.
+- Correção: inicialização protegida por `if ($('#slide').length)`.
+- Validação: `/atendimento` retorna 200 e o HTML já contém a guarda; sem o erro no console.
+
+### Erro 2: 500 ao enviar o formulário
+
+- Causa: o SMTP (Mailtrap / Informática Livre) rejeitou o envio com
+  `550 5.7.1 Sending from domain quiosqueasabranca.com.br is not allowed`.
+  O `From` era o e-mail do site (`contato@quiosqueasabranca.com.br`), domínio não
+  autorizado no provedor.
+- Correção nos Mailables:
+  - `App\Mail\Web\Atendimento`: `From` = `config('mail.from.address')`
+    (`suporte@informaticalivre.com.br`), `To` = `config('mail.contact.address')`
+    (`contato@quiosqueasabranca.com.br`) e `Reply-To` = e-mail do visitante.
+  - `App\Mail\Web\AtendimentoRetorno`: auto-resposta ao visitante enviada pelo domínio
+    autorizado, com `Reply-To` do Quiosque.
+- `SendEmailController`: envio dentro de `try/catch`; em falha registra no log e devolve
+  JSON amigável (não retorna mais 500).
+- Formulário passou a usar `POST` (rota aceita `GET` e `POST` por compatibilidade).
+- `.env`: `MAIL_FROM_NAME="Quiosque Asa Branca"`; removida duplicidade de
+  `MAIL_CONTACT_ADDRESS`; `.env.example` documenta `MAIL_CONTACT_NAME/ADDRESS`.
+
+### Validação
+
+- Envio direto do Mailable: `ENVIADO OK`.
+- POST `http://laravel.test/sendEmail` com CSRF: `200` e
+  `{"sucess":"Obrigado Renato Montanari sua mensagem foi enviada com sucesso!"}`.
+- E-mails de teste entregues ao destinatário `contato@quiosqueasabranca.com.br`.
+
 ## Pendências / checklist de deploy
 
 - [ ] Atualizar o `.env` de produção com `R2_ROOT=` (vazio) e `AWS_PASTA=asabranca/`.
 - [ ] Conferir `SESSION_SECURE_COOKIE` conforme o esquema (HTTP/HTTPS) de produção.
 - [ ] Rodar `php artisan optimize:clear` (ou `config:cache` + `route:cache`) após o deploy.
+- [ ] Em produção, manter `MAIL_FROM_ADDRESS` em domínio autorizado no SMTP e
+      `MAIL_CONTACT_ADDRESS=contato@quiosqueasabranca.com.br`.
 - [ ] Planejar saída do Laravel 11 (EOL) para 12/13 e revisar os 27 advisories.
 - [ ] Avaliar remoção/substituição do pacote abandonado `werneckbh/qr-code`.
 

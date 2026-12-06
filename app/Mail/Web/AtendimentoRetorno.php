@@ -31,9 +31,11 @@ class AtendimentoRetorno extends Mailable
      */
     public function build()
     {
-        return $this->replyTo($this->retorno['siteemail'], $this->retorno['sitename'])
+        // Resposta automática para o visitante, enviada pelo domínio autorizado
+        // (Informática Livre) com Reply-To do Quiosque.
+        return $this->replyTo(config('mail.contact.address'), config('mail.contact.name'))
             ->to($this->retorno['reply_email'], $this->retorno['reply_name'])
-            ->from($this->retorno['siteemail'], $this->retorno['sitename'])
+            ->from(config('mail.from.address'), config('mail.from.name'))
             ->subject('#Atendimento: ' . $this->retorno['sitename'])
             ->markdown('emails.atendimento-retorno', [
                 'nome' => $this->retorno['reply_name'],

@@ -125,7 +125,7 @@
             $.ajax({
                 url: "{{ route('web.sendEmail') }}",
                 data: dataString,
-                type: 'GET',
+                type: 'POST',
                 dataType: 'JSON',
                 beforeSend: function(){
                     form.find(".btncheckout").attr("disabled", true);
