@@ -2,12 +2,14 @@
 
 namespace App\Providers;
 
+use App\Models\Cardapio;
+use App\Models\Configuracoes;
 use App\Models\Menu;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Pagination\Paginator;
-use Illuminate\Support\Facades\URL;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -28,22 +30,40 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot()
     {
-        //URL::forceScheme('https');
         Schema::defaultStringLength(191);
         Blade::aliasComponent('admin.components.message', 'message');
-
-        //Links
-        $Links = Menu::whereNull('id_pai')->orderby('created_at', 'DESC')
-                        ->available()
-                        ->get();        
-        View()->share('Links', $Links);
-
-        $configuracoes = \App\Models\Configuracoes::find(1); 
-        View()->share('configuracoes', $configuracoes);
-
-        $Cardapio = \App\Models\Cardapio::orderBy('created_at', 'DESC')->inRandomOrder()->available()->limit(6)->get(); 
-        View()->share('Cardapio', $Cardapio);
-        
         Paginator::useBootstrap();
+
+        /*
+         * As consultas ficam dentro de um view composer (executado apenas quando a
+         * view é renderizada). Antes eram feitas no boot(), o que quebrava comandos
+         * de build como `php artisan config:cache` quando o banco ainda não existe.
+         */
+        View::composer(['web.*', 'admin.*', 'adminlte::*', 'errors.*'], function ($view) {
+            try {
+                $Links = Menu::whereNull('id_pai')
+                    ->orderBy('created_at', 'DESC')
+                    ->available()
+                    ->get();
+
+                $configuracoes = Configuracoes::find(1);
+
+                $Cardapio = Cardapio::orderBy('created_at', 'DESC')
+                    ->inRandomOrder()
+                    ->available()
+                    ->limit(6)
+                    ->get();
+            } catch (\Throwable $e) {
+                $Links = collect();
+                $configuracoes = null;
+                $Cardapio = collect();
+            }
+
+            $view->with([
+                'Links' => $Links,
+                'configuracoes' => $configuracoes,
+                'Cardapio' => $Cardapio,
+            ]);
+        });
     }
 }
