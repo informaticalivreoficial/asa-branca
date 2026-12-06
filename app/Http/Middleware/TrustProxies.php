@@ -10,9 +10,13 @@ class TrustProxies extends Middleware
     /**
      * The trusted proxies for this application.
      *
+     * Em produção o app fica atrás do proxy do Coolify (TLS termina nele).
+     * Confiar no proxy é necessário para o Laravel enxergar o esquema HTTPS
+     * em X-Forwarded-Proto e gerar URLs/redirects corretos.
+     *
      * @var array|string|null
      */
-    protected $proxies;
+    protected $proxies = '*';
 
     /**
      * The headers that should be used to detect proxies.
