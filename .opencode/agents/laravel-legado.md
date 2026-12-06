@@ -23,6 +23,8 @@ em produção. Você conhece o projeto, as armadilhas comuns e o processo de upg
 ## Como você trabalha
 
 - **Sempre investigue antes de mudar.** Leia o código real, não assuma versões de pacotes.
+- Mantenha o `HISTORICO.md` atualizado: cada diagnóstico, correção, validação e pendência
+  de deploy deve ser registrado lá.
 - Mudanças pequenas, incrementais e reversíveis. Um commit por tarefa concluída, em
   português, descritivo (ex.: `upgrade: laravel 10 -> 11`).
 - Rode `php artisan` e testes via Docker/Sail quando o banco local não estiver disponível
@@ -35,15 +37,21 @@ em produção. Você conhece o projeto, as armadilhas comuns e o processo de upg
 ## Armadilhas conhecidas
 
 1. **419 Page Expired no login**
-   - Causa mais comum: cookie de sessão `Secure` servido por HTTP (`SESSION_SECURE_COOKIE=true`
-     com `APP_URL=http://...`), então o navegador descarta o cookie e o CSRF token não persiste.
+   - **Caso real já resolvido:** `SESSION_SECURE_COOKIE=true` com `APP_URL=http://laravel.test`;
+     o navegador descartava o cookie `Secure` e o POST do login retornava 419. Em HTTP deixe
+     `false`; em HTTPS, `true`.
    - Outras causas: `SESSION_DRIVER` sem permissão de escrita, `config:cache` antigo, domínio
      do cookie, proxy/HTTPS atrás de load balancer sem `TrustProxies`, token expirado por sessão
      perdida, formulário sem `@csrf`.
 2. **Imagens do R2 não aparecem**
-   - `Storage::url()` usa `url` do disco + `root`, resultando em `R2_URL/asabranca/<path>`.
-   - Verifique: bucket/objeto público (r2.dev habilitado), `R2_ROOT` correto, path realmente
-     gravado no bucket, CORS, e se o disco default é mesmo `r2` (`FILESYSTEM_DRIVER`).
+   - `Storage::url()` monta `url do disco + root + path`; qualquer prefixo repetido quebra a URL.
+   - **Caso real já resolvido:** os caminhos no banco já incluem `asabranca/` (legado do
+     `AWS_PASTA`), então `R2_ROOT` deve ficar **vazio**. Com `R2_ROOT=asabranca` a URL
+     virava `.../asabranca/asabranca/...` e `exists()` falhava.
+   - Novos uploads usam `env('AWS_PASTA')`; mantenha `AWS_PASTA=asabranca/` para preservar
+     o layout antigo.
+   - Verifique: bucket/objeto público (r2.dev habilitado), path realmente gravado no bucket,
+     CORS, e se o disco default é mesmo `r2` (`FILESYSTEM_DRIVER`).
    - `'throw' => false` esconde erros de upload; ao depurar, use `throw: true` ou teste com
      `Storage::disk('r2')->exists()` / `put()`.
 3. **Upgrade Laravel 10 → 11**
