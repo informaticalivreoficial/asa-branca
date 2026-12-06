@@ -14,6 +14,7 @@ Legenda: ✅ concluído · 🔄 em andamento · ⏳ pendente · ⚠️ atenção
 | 2026-12-05 | Corrigir exibição das imagens do Cloudflare R2 | ✅ | ver git log |
 | 2026-12-05 | Corrigir página de atendimento (camera.js + envio de e-mail) | ✅ | ver git log |
 | 2026-12-05 | Reativar analytics (GA4) no dashboard do admin | ✅ | ver git log |
+| 2026-12-05 | Corrigir deploy no Coolify (build + HTTPS + envs) | ✅ | ver git log |
 
 ## Ambiente
 
@@ -190,11 +191,53 @@ Legenda: ✅ concluído · 🔄 em andamento · ⏳ pendente · ⚠️ atenção
   `06/2026` a `12/2026`, ex.: nov/2026 com 44 visitantes e 61 pageviews.
 - Chart.js local responde `200`; testes continuam passando.
 
+## 2026-12-05 — Deploy no Coolify (Railpack)
+
+### Erro do build
+
+Deploy `fplbmh91ikdgxqtjzdgcus89` falhou em:
+
+```
+#45 php artisan config:cache
+SQLSTATE[HY000] [2002] getaddrinfo for <DB_HOST> failed
+(select * from `menus` where `id_pai` is null and `status` = 1 ...)
+ERROR: process "php artisan config:cache" did not complete successfully
+```
+
+Causa: `AppServiceProvider::boot()` consultava menus, configurações e cardápio. O
+Railpack roda `config:cache`/`route:cache` no **build**, quando o banco ainda não está
+acessível.
+
+### Correção
+
+- `AppServiceProvider`: consultas movidas para um **view composer**
+  (`View::composer(['web.*', 'admin.*', 'adminlte::*', 'errors.*'])`), executado somente
+  quando a view é renderizada. Comandos de build não tocam mais no banco.
+- Testado `php artisan config:cache` com `DB_HOST` inválido: sucesso.
+- `TrustProxies`: `$proxies = '*'` para o Laravel detectar HTTPS via
+  `X-Forwarded-Proto` do proxy do Coolify. Sem isso os redirects saíam para `http://`
+  (com cookie `Secure`, o login se perderia).
+- Envs do app ajustadas no Coolify (runtime + buildtime):
+  `R2_ROOT` vazio, `AWS_PASTA=asabranca/`, `ANALYTICS_CREDENTIALS_BASE64`,
+  `MAIL_FROM_NAME`, `MAIL_CONTACT_NAME/ADDRESS`, `SESSION_SECURE_COOKIE=true`,
+  `RAILPACK_SKIP_MIGRATIONS=true`.
+
+### Validação em produção
+
+- Deploy `ptskohabtfkxpvjftntkozbr`: **finished**; container `Up`, status `running`.
+- `https://quiosqueasabranca.com.br` → `200`; `/login` → `200`;
+  `/admin` redireciona para **https** `/login`.
+- Cookie de sessão `Secure` + POST de login com CSRF → `302` (sem 419).
+- R2: `Storage::disk('r2')->exists()` OK e URL pública
+  `https://pub-....r2.dev/asabranca/...` funcionando.
+- Analytics GA4 no container de produção: consulta OK (`ANALYTICS_PROPERTY_ID=347513497`).
+- E-mail de atendimento enviado com sucesso pelo container de produção.
+
 ## Pendências / checklist de deploy
 
-- [ ] Atualizar o `.env` de produção com `R2_ROOT=` (vazio) e `AWS_PASTA=asabranca/`.
-- [ ] Conferir `SESSION_SECURE_COOKIE` conforme o esquema (HTTP/HTTPS) de produção.
-- [ ] Rodar `php artisan optimize:clear` (ou `config:cache` + `route:cache`) após o deploy.
+- [x] Atualizar o `.env` de produção com `R2_ROOT=` (vazio) e `AWS_PASTA=asabranca/`.
+- [x] Conferir `SESSION_SECURE_COOKIE` conforme o esquema (HTTP/HTTPS) de produção.
+- [x] Rodar `php artisan optimize:clear` (ou `config:cache` + `route:cache`) após o deploy.
 - [ ] Em produção, manter `MAIL_FROM_ADDRESS` em domínio autorizado no SMTP e
       `MAIL_CONTACT_ADDRESS=contato@quiosqueasabranca.com.br`.
 - [ ] Conferir em produção `ANALYTICS_PROPERTY_ID` e `ANALYTICS_CREDENTIALS_BASE64`
