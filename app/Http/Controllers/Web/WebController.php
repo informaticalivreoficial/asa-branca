@@ -24,7 +24,7 @@ use App\Services\ConfigService;
 use App\Services\EstadoService;
 use App\Support\Seo;
 use Carbon\Carbon;
-use Goutte\Client;
+use Symfony\Component\BrowserKit\HttpBrowser;
 
 class WebController extends Controller
 {
@@ -39,7 +39,7 @@ class WebController extends Controller
         $this->configService = $configService;
         $this->estadoService = $estadoService;
         $this->seo = new Seo();    
-        $this->crowler = new Client();    
+        $this->crowler = new HttpBrowser();    
     }
 
     public function fetchCity(Request $request)
