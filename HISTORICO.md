@@ -10,8 +10,8 @@ Legenda: ✅ concluído · 🔄 em andamento · ⏳ pendente · ⚠️ atenção
 | --- | --- | --- | --- |
 | 2026-12-05 | Criar agente especializado `laravel-legado` | ✅ | `f85cfe7` |
 | 2026-12-05 | Upgrade Laravel 10 → 11 | ✅ | ver git log |
-| 2026-12-05 | Corrigir "página expirada" (419) no login | ⏳ | — |
-| 2026-12-05 | Corrigir exibição das imagens do Cloudflare R2 | ⏳ | — |
+| 2026-12-05 | Corrigir "página expirada" (419) no login | ✅ | ver git log |
+| 2026-12-05 | Corrigir exibição das imagens do Cloudflare R2 | ✅ | ver git log |
 
 ## Ambiente
 
@@ -63,3 +63,71 @@ Legenda: ✅ concluído · 🔄 em andamento · ⏳ pendente · ⚠️ atenção
 - O Composer 2.11 bloqueia versões com advisory por padrão; o update exigiu
   `--no-blocking`. Registrar como dívida técnica: planejar Laravel 12/13.
 - Pacote `werneckbh/qr-code` está abandonado (sem substituto sugerido).
+
+## 2026-12-05 — "Página expirada" (419) no login
+
+### Diagnóstico
+
+- `.env` tinha `SESSION_SECURE_COOKIE=true` com `APP_URL=http://laravel.test`.
+- O Laravel enviava os cookies `XSRF-TOKEN` e `asabranca_session` com a flag `Secure`.
+- Em HTTP o navegador não devolve esses cookies; sem o cookie de sessão o token CSRF
+  não confere e o POST `/login` retorna **419 Page Expired**.
+- Reproduzido com `curl`: GET `/login` retornava `Set-Cookie: ...; secure; ...` e o POST
+  em `http://laravel.test/login` retornava `HTTP/1.1 419`. Em `http://localhost` o curl
+  aceitava o cookie, o que mascarava o problema.
+
+### Correção
+
+- `.env`: `SESSION_SECURE_COOKIE=false` (ambiente local em HTTP).
+- `config/session.php`: quando a variável não existir, o padrão passa a ser `true`
+  somente se `APP_URL` começar com `https://`.
+- `.env.example`: documentada a variável com o aviso de usar `true` apenas em HTTPS.
+
+### Validação
+
+- Cookies passaram a ser enviados sem `secure` em HTTP.
+- POST `/login` com credenciais inválidas retorna `302` para `/login` (erro de validação),
+  não mais `419`.
+
+### ⚠️ Produção
+
+- Se o site de produção for servido **exclusivamente por HTTPS**, mantenha
+  `SESSION_SECURE_COOKIE=true`. Se houver acesso HTTP (ou proxy terminando TLS sem
+  `TrustProxies` configurado), o 419 volta a ocorrer.
+
+## 2026-12-05 — Imagens do Cloudflare R2
+
+### Diagnóstico
+
+- O disco `r2` estava configurado com `R2_ROOT=asabranca`.
+- Os caminhos salvos no banco **já incluem** o prefixo `asabranca/`
+  (ex.: `asabranca/configuracoes/logomarca-....png`, `asabranca/slides/....jpg`),
+  herdado do antigo `AWS_PASTA`.
+- Resultado: o `Storage` procurava `asabranca/asabranca/...` no bucket; `exists()`
+  retornava falso, o model caía na imagem padrão e as URLs geradas ficavam duplicadas.
+- O bucket em si estava público e os objetos existiam em `asabranca/...` (validado com
+  `HEAD` no domínio `r2.dev`, retornando `200` e `Content-Type` de imagem).
+
+### Correção
+
+- `.env`: `R2_ROOT=` (vazio), pois a subpasta já faz parte dos caminhos no banco.
+- `.env`: `AWS_PASTA=asabranca/` restaurado, para que **novos uploads** continuem no
+  mesmo layout dos arquivos antigos.
+- `.env.example`: incluídas as variáveis do R2 e documentado o `R2_ROOT` vazio.
+
+### Validação
+
+- `Storage::disk('r2')->exists()` passou a retornar verdadeiro para logo, metaimg,
+  favicon e slides.
+- URLs geradas: `https://pub-....r2.dev/asabranca/...` → `200 OK` (Cloudflare).
+- A home (`http://laravel.test/`) agora renderiza as imagens do R2.
+- Teste de escrita/leitura/exclusão no bucket concluído com sucesso.
+
+## Pendências / checklist de deploy
+
+- [ ] Atualizar o `.env` de produção com `R2_ROOT=` (vazio) e `AWS_PASTA=asabranca/`.
+- [ ] Conferir `SESSION_SECURE_COOKIE` conforme o esquema (HTTP/HTTPS) de produção.
+- [ ] Rodar `php artisan optimize:clear` (ou `config:cache` + `route:cache`) após o deploy.
+- [ ] Planejar saída do Laravel 11 (EOL) para 12/13 e revisar os 27 advisories.
+- [ ] Avaliar remoção/substituição do pacote abandonado `werneckbh/qr-code`.
+

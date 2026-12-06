@@ -168,7 +168,9 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    // Em produção (HTTPS) mantenha true. Em desenvolvimento HTTP deixe false,
+    // senão o navegador descarta o cookie de sessão e o POST do login retorna 419.
+    'secure' => env('SESSION_SECURE_COOKIE', str_starts_with((string) env('APP_URL', ''), 'https://')),
 
     /*
     |--------------------------------------------------------------------------
