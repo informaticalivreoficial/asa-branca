@@ -13,6 +13,7 @@ Legenda: ✅ concluído · 🔄 em andamento · ⏳ pendente · ⚠️ atenção
 | 2026-12-05 | Corrigir "página expirada" (419) no login | ✅ | ver git log |
 | 2026-12-05 | Corrigir exibição das imagens do Cloudflare R2 | ✅ | ver git log |
 | 2026-12-05 | Corrigir página de atendimento (camera.js + envio de e-mail) | ✅ | ver git log |
+| 2026-12-05 | Reativar analytics (GA4) no dashboard do admin | ✅ | ver git log |
 
 ## Ambiente
 
@@ -158,6 +159,37 @@ Legenda: ✅ concluído · 🔄 em andamento · ⏳ pendente · ⚠️ atenção
   `{"sucess":"Obrigado Renato Montanari sua mensagem foi enviada com sucesso!"}`.
 - E-mails de teste entregues ao destinatário `contato@quiosqueasabranca.com.br`.
 
+## 2026-12-05 — Analytics no dashboard do admin
+
+### Diagnóstico
+
+- O commit `5b52dc1` ("fix spatie") comentou todas as chamadas do Analytics no
+  `AdminController` e removeu o JavaScript dos gráficos do `dashboard.blade.php`.
+  Por isso os cards apareciam vazios.
+- O código antigo usava `Analytics::performQuery(..., 'ga:sessions', ...)`, API da
+  Universal Analytics, incompatível com o GA4 e com o `spatie/laravel-analytics` 5.x.
+- Credenciais e `ANALYTICS_PROPERTY_ID` estão corretos: a API respondeu normalmente
+  no teste (`activeUsers`, `screenPageViews`, `deviceCategory`, `yearMonth`).
+
+### Correção
+
+- `AdminController@home` voltou a buscar dados, agora via GA4:
+  - acessos por `yearMonth` (`activeUsers` e `screenPageViews`) dos últimos 6 meses;
+  - dispositivos por `deviceCategory` (`activeUsers`);
+  - páginas mais visitadas dos últimos 30 dias.
+- Consultas dentro de `try/catch`; falha na API não derruba mais o dashboard (mostra aviso).
+- `admin/dashboard.blade.php`: gráfico de barras (visitantes x pageviews), rosca de
+  dispositivos e tabela de páginas mais visitadas; renderização condicional quando não
+  há dados.
+- `config/adminlte.php`: Chart.js passou a usar o arquivo local
+  `public/vendor/chart.js/Chart.bundle.min.js` em vez do CDN.
+
+### Validação
+
+- Dashboard renderizado com dados reais:
+  `06/2026` a `12/2026`, ex.: nov/2026 com 44 visitantes e 61 pageviews.
+- Chart.js local responde `200`; testes continuam passando.
+
 ## Pendências / checklist de deploy
 
 - [ ] Atualizar o `.env` de produção com `R2_ROOT=` (vazio) e `AWS_PASTA=asabranca/`.
@@ -165,6 +197,8 @@ Legenda: ✅ concluído · 🔄 em andamento · ⏳ pendente · ⚠️ atenção
 - [ ] Rodar `php artisan optimize:clear` (ou `config:cache` + `route:cache`) após o deploy.
 - [ ] Em produção, manter `MAIL_FROM_ADDRESS` em domínio autorizado no SMTP e
       `MAIL_CONTACT_ADDRESS=contato@quiosqueasabranca.com.br`.
+- [ ] Conferir em produção `ANALYTICS_PROPERTY_ID` e `ANALYTICS_CREDENTIALS_BASE64`
+      (conta de serviço precisa de acesso de leitura à propriedade GA4).
 - [ ] Planejar saída do Laravel 11 (EOL) para 12/13 e revisar os 27 advisories.
 - [ ] Avaliar remoção/substituição do pacote abandonado `werneckbh/qr-code`.
 

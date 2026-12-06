@@ -73,20 +73,30 @@
         </div>
     </div>
 
+    @if($analyticsError)
+        <div class="alert alert-warning">
+            <i class="fas fa-exclamation-triangle"></i> {{ $analyticsError }}
+        </div>
+    @endif
+
     <div class="row">
         <section class="col-lg-6 connectedSortable">
             <div class="card card-teal">
                 <div class="card-header">
-                    <h3 class="card-title">Visitas/Últimos 6 meses</h3>
+                    <h3 class="card-title">Acessos/Últimos 6 meses</h3>
                     <div class="card-tools">
                         <button type="button" class="btn btn-tool" data-card-widget="collapse"><i class="fas fa-minus"></i></button>
                         <button type="button" class="btn btn-tool" data-card-widget="remove"><i class="fas fa-times"></i></button>
                     </div>
                 </div>
                 <div class="card-body">
-                    <div class="chart">
-                        <canvas id="barChart" style="min-height: 250px; height: 250px; max-height: 250px; max-width: 100%;"></canvas>
-                    </div>
+                    @if(count($analyticsMensal['labels']))
+                        <div class="chart">
+                            <canvas id="barChart" style="min-height: 250px; height: 250px; max-height: 250px; max-width: 100%;"></canvas>
+                        </div>
+                    @else
+                        <p class="text-muted mb-0">Sem dados do Google Analytics para o período.</p>
+                    @endif
                 </div>
             </div>
         </section>
@@ -101,7 +111,49 @@
                     </div>
                 </div>
                 <div class="card-body">
-                    <canvas id="donutChart" style="min-height: 250px; height: 250px; max-height: 250px; max-width: 100%;"></canvas>
+                    @if(count($analyticsDispositivos['labels']))
+                        <canvas id="donutChart" style="min-height: 250px; height: 250px; max-height: 250px; max-width: 100%;"></canvas>
+                    @else
+                        <p class="text-muted mb-0">Sem dados do Google Analytics para o período.</p>
+                    @endif
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div class="row">
+        <section class="col-12">
+            <div class="card card-teal">
+                <div class="card-header">
+                    <h3 class="card-title">Páginas mais visitadas/Últimos 30 dias</h3>
+                </div>
+                <div class="card-body p-0">
+                    @if($topPaginas->count())
+                        <table class="table table-sm table-striped mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Página</th>
+                                    <th>URL</th>
+                                    <th class="text-right">Visualizações</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($topPaginas as $pagina)
+                                    <tr>
+                                        <td>{{ $pagina['pageTitle'] }}</td>
+                                        <td>
+                                            <a href="https://{{ $pagina['fullPageUrl'] }}" target="_blank" rel="noopener">
+                                                {{ $pagina['fullPageUrl'] }}
+                                            </a>
+                                        </td>
+                                        <td class="text-right">{{ number_format($pagina['screenPageViews'], 0, ',', '.') }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    @else
+                        <p class="text-muted p-3 mb-0">Sem dados do Google Analytics para o período.</p>
+                    @endif
                 </div>
             </div>
         </section>
@@ -135,6 +187,66 @@
             alwaysShowClose: true
             });
         }); 
+
+        var analyticsMensal = @json($analyticsMensal);
+        var analyticsDispositivos = @json($analyticsDispositivos);
+
+        if (typeof Chart !== 'undefined') {
+
+            // Gráfico de acessos por mês
+            if (analyticsMensal.labels.length && document.getElementById('barChart')) {
+                new Chart(document.getElementById('barChart').getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: analyticsMensal.labels,
+                        datasets: [
+                            {
+                                label: 'Visitantes',
+                                backgroundColor: 'rgba(60,141,188,0.8)',
+                                borderColor: 'rgba(60,141,188,1)',
+                                borderWidth: 1,
+                                data: analyticsMensal.visitantes
+                            },
+                            {
+                                label: 'Pageviews',
+                                backgroundColor: 'rgba(210,214,222,0.9)',
+                                borderColor: 'rgba(210,214,222,1)',
+                                borderWidth: 1,
+                                data: analyticsMensal.pageviews
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            yAxes: [{
+                                ticks: { beginAtZero: true }
+                            }]
+                        }
+                    }
+                });
+            }
+
+            // Gráfico de dispositivos
+            if (analyticsDispositivos.labels.length && document.getElementById('donutChart')) {
+                new Chart(document.getElementById('donutChart').getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: analyticsDispositivos.labels,
+                        datasets: [{
+                            data: analyticsDispositivos.valores,
+                            backgroundColor: ['#3c8dbc', '#00a65a', '#f39c12', '#dd4b39', '#605ca8', '#00c0ef']
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        legend: { position: 'bottom' }
+                    }
+                });
+            }
+        }
 
     }); 
 </script>

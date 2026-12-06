@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use App\Models\User;
 use Analytics;
 use App\Models\Galeria;
 use App\Models\GaleriaGb;
 use App\Models\Newsletter;
 use App\Models\NewsletterCat;
+use Carbon\Carbon;
 use Spatie\Analytics\Period;
 
 class AdminController extends Controller
@@ -29,21 +31,53 @@ class AdminController extends Controller
         $listas = NewsletterCat::count();
         $emails = Newsletter::count();
         $emailsCount = Newsletter::get(); 
-        //Analitcs
-        // $visitasHoje = Analytics::fetchMostVisitedPages(Period::days(1));
-        // $visitas365 = Analytics::fetchTotalVisitorsAndPageViews(Period::months(5));
-        // $top_browser = Analytics::fetchTopBrowsers(Period::months(5));
+        //Analytics (GA4)
+        $analyticsError = null;
+        $analyticsMensal = ['labels' => [], 'visitantes' => [], 'pageviews' => []];
+        $analyticsDispositivos = ['labels' => [], 'valores' => []];
+        $topPaginas = collect();
 
-        
-        // $analyticsData = Analytics::performQuery(
-        //     Period::months(5),
-        //        'ga:sessions',
-        //        [
-        //            'metrics' => 'ga:sessions, ga:visitors, ga:pageviews',
-        //            'dimensions' => 'ga:yearMonth'
-        //        ]
-        //  );         
-        
+        try {
+            $periodo = Period::months(6);
+
+            // activeUsers/screenPageViews agrupados por mês (evita o limite de 20 dias
+            // do fetchTotalVisitorsAndPageViews e o formato antigo ga:* da Universal Analytics).
+            $visitasPorMes = Analytics::get(
+                $periodo,
+                ['activeUsers', 'screenPageViews'],
+                ['yearMonth'],
+                12
+            )->sortBy('yearMonth')->values();
+
+            foreach ($visitasPorMes as $linha) {
+                $analyticsMensal['labels'][] = Carbon::createFromFormat('Ym', $linha['yearMonth'])->format('m/Y');
+                $analyticsMensal['visitantes'][] = (int) $linha['activeUsers'];
+                $analyticsMensal['pageviews'][] = (int) $linha['screenPageViews'];
+            }
+
+            $dispositivos = Analytics::get(
+                $periodo,
+                ['activeUsers'],
+                ['deviceCategory'],
+                10
+            )->sortByDesc('activeUsers')->values();
+
+            foreach ($dispositivos as $dispositivo) {
+                $analyticsDispositivos['labels'][] = match ($dispositivo['deviceCategory']) {
+                    'desktop' => 'Desktop',
+                    'mobile' => 'Celular',
+                    'tablet' => 'Tablet',
+                    default => ucfirst($dispositivo['deviceCategory']),
+                };
+                $analyticsDispositivos['valores'][] = (int) $dispositivo['activeUsers'];
+            }
+
+            $topPaginas = Analytics::fetchMostVisitedPages(Period::months(1), 5);
+        } catch (\Throwable $e) {
+            Log::warning('Falha ao carregar dados do Google Analytics: ' . $e->getMessage());
+            $analyticsError = 'Não foi possível carregar os dados do Google Analytics agora.';
+        }
+
         return view('admin.dashboard',[
             //Newsletter
             'listas' => $listas,
@@ -58,10 +92,10 @@ class AdminController extends Controller
             'galeriasImages' => $galeriasImages,
             
             //Analytics
-            // 'visitasHoje' => $visitasHoje,
-            // //'visitas365' => $visitas365,
-            // 'analyticsData' => $analyticsData,
-            // 'top_browser' => $top_browser
+            'analyticsMensal' => $analyticsMensal,
+            'analyticsDispositivos' => $analyticsDispositivos,
+            'topPaginas' => $topPaginas,
+            'analyticsError' => $analyticsError,
         ]);
     }
 }
