@@ -45,6 +45,17 @@ return [
             'auth_mode' => null,
         ],
 
+        'mailtrap' => [
+            'transport' => 'smtp',
+            'host' => env('MAILTRAP_HOST', 'live.smtp.mailtrap.io'),
+            'port' => env('MAILTRAP_PORT', 587),
+            'encryption' => env('MAILTRAP_ENCRYPTION', 'tls'),
+            'username' => env('MAILTRAP_USERNAME', 'api'),
+            'password' => env('MAILTRAP_PASSWORD') ?: env('MAILTRAP_API_KEY'),
+            'timeout' => env('MAIL_TIMEOUT', 10),
+            'local_domain' => env('MAIL_EHLO_DOMAIN'),
+        ],
+
         'ses' => [
             'transport' => 'ses',
         ],
@@ -94,6 +105,11 @@ return [
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
         'name' => env('MAIL_FROM_NAME', 'Example'),
+    ],
+
+    'contact' => [
+        'address' => env('MAIL_CONTACT_ADDRESS', 'contato@quiosqueasabranca.com.br'),
+        'name' => env('MAIL_CONTACT_NAME', env('APP_NAME', 'Ubatuba North Shore')),
     ],
 
     /*
